@@ -1,0 +1,37 @@
+name: Build Windows app
+
+# Manual: aba Actions > Build Windows app > Run workflow
+# Com tag (ex.: v1.0.0) ele também publica o ZIP em Releases
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt pyinstaller
+      - name: Download FFmpeg and Deno
+        run: python fetch_binaries.py
+      - name: Build app
+        run: python -m PyInstaller --noconfirm --onedir --windowed --name "YT Downloader" --collect-all customtkinter --collect-all yt_dlp_ejs --add-binary "bin\ffmpeg.exe;bin" --add-binary "bin\ffprobe.exe;bin" --add-binary "bin\deno.exe;bin" app.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YT-Downloader-windows
+          path: dist/YT Downloader
+      - name: Zip for release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: Compress-Archive -Path "dist/YT Downloader" -DestinationPath YT-Downloader-windows.zip
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: YT-Downloader-windows.zip
